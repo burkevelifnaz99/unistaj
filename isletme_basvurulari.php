@@ -1,0 +1,9 @@
+<?php
+require_once 'baglanti/veritabani.php'; require_once 'ortak/ust_alt.php'; yetki_kontrol(['isletme']);
+$iid=(int)($_SESSION['isletme_id']??0); if(!$iid){mesaj_koy('hata','Hesabınıza bağlı işletme kaydı bulunamadı.');header('Location: panel.php');exit;}
+$sql="SELECT DISTINCT o.id,o.ogrenci_no,o.ad_soyad,o.email,o.telefon,p.program_adi,t.sira,g.sonuc,g.gerekce FROM tercihler t JOIN ogrenciler o ON o.id=t.ogrenci_id JOIN programlar p ON p.id=o.program_id LEFT JOIN gorusmeler g ON g.ogrenci_id=o.id AND g.isletme_id=t.isletme_id AND g.donem_id=t.donem_id WHERE t.isletme_id=$iid ORDER BY t.sira,o.ad_soyad";
+$basvurular=mysqli_query($conn,$sql); ust_yaz('Öğrenci Başvuruları','basvuranlar');
+?>
+<section class="card"><div class="card-header"><h2 class="card-title">İşletmenize Başvuran Öğrenciler</h2><span class="badge badge-burgundy"><?php echo $basvurular?mysqli_num_rows($basvurular):0; ?> başvuru</span></div><p class="muted">Öğrencilerin tercih listesinde işletmenizi seçmesiyle başvuruları burada görünür.</p><div class="table-wrap"><table><thead><tr><th>Öğrenci No</th><th>Ad Soyad</th><th>Program</th><th>Tercih Sırası</th><th>Ön Görüşme</th><th>İletişim</th></tr></thead><tbody>
+<?php if(!$basvurular||mysqli_num_rows($basvurular)===0): ?><tr><td colspan="6" class="muted">Henüz işletmenizi tercih eden öğrenci bulunmuyor.</td></tr><?php else: while($o=mysqli_fetch_assoc($basvurular)): ?><tr><td><?php echo e($o['ogrenci_no']); ?></td><td><strong><?php echo e($o['ad_soyad']); ?></strong></td><td><?php echo e($o['program_adi']); ?></td><td><?php echo (int)$o['sira']; ?>. tercih</td><td><?php echo e($o['sonuc']?:'Görüşme bekliyor'); ?><?php if($o['gerekce']): ?><div class="muted"><?php echo e($o['gerekce']); ?></div><?php endif; ?></td><td><?php echo e($o['email']); ?><br><?php echo e($o['telefon']); ?></td></tr><?php endwhile; endif; ?></tbody></table></div></section>
+<?php alt_yaz(); ?>

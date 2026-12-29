@@ -1,0 +1,16 @@
+<?php
+require_once 'baglanti/veritabani.php'; require_once 'ortak/ust_alt.php'; yetki_kontrol(['admin']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['islem'] ?? '') === 'durum_degistir') {
+ $uid=(int)($_POST['kullanici_id'] ?? 0); $aktif=(int)($_POST['aktif'] ?? 0);
+ $st=mysqli_prepare($conn, "UPDATE kullanicilar SET aktif=? WHERE id=? AND rol IN ('danisman','komisyon')"); mysqli_stmt_bind_param($st,'ii',$aktif,$uid); mysqli_stmt_execute($st);
+ log_ekle($conn, $aktif ? 'Personel Hesabı Etkinleştirildi' : 'Personel Hesabı Pasife Alındı', "Kullanıcı ID #$uid");
+ mesaj_koy('basari', $aktif ? 'Personel hesabı etkinleştirildi.' : 'Personel hesabı pasife alındı.'); header('Location: personel_yonetimi.php'); exit;
+}
+$sql = "SELECT k.id,k.ad_soyad,k.email,k.personel_no,k.rol,k.aktif,p.program_adi,
+ (SELECT COUNT(*) FROM ogrenciler o WHERE o.danisman_id=k.id) AS ogrenci_sayisi,
+ (SELECT COUNT(*) FROM yerlestirmeler y JOIN ogrenciler o ON o.id=y.ogrenci_id WHERE o.program_id=k.program_id) AS yerlestirme_sayisi
+ FROM kullanicilar k LEFT JOIN programlar p ON p.id=k.program_id WHERE k.rol IN ('danisman','komisyon') ORDER BY k.rol,k.ad_soyad";
+$r=mysqli_query($conn,$sql); ust_yaz('Danışman ve Komisyon Yönetimi','personel'); ?>
+<section class="card"><div class="card-header"><h2 class="card-title">Akademik Personel</h2><span class="muted">Danışmanlar ve komisyon üyeleri</span></div><div class="table-wrap"><table><thead><tr><th>Ad Soyad</th><th>Rol</th><th>Personel No</th><th>Bölüm / Program</th><th>Öğrenci</th><th>İlgili yerleştirme</th><th>Hesap</th><th>Yönetici İşlemi</th></tr></thead><tbody>
+<?php if($r) while($u=mysqli_fetch_assoc($r)): ?><tr><td><strong><?php echo e($u['ad_soyad']); ?></strong><div class="muted"><?php echo e($u['email']); ?></div></td><td><?php echo e(rol_adi($u['rol'])); ?></td><td><?php echo e($u['personel_no']?:'—'); ?></td><td><?php echo e($u['program_adi']?:'—'); ?></td><td><?php echo (int)$u['ogrenci_sayisi']; ?></td><td><?php echo (int)$u['yerlestirme_sayisi']; ?></td><td><?php echo (int)$u['aktif']?'Aktif':'Pasif / Onay bekliyor'; ?></td><td><form method="POST" onsubmit="return confirm('Personel hesabının durumunu değiştirmek istiyor musunuz?');"><input type="hidden" name="islem" value="durum_degistir"><input type="hidden" name="kullanici_id" value="<?php echo (int)$u['id']; ?>"><input type="hidden" name="aktif" value="<?php echo (int)$u['aktif'] ? 0 : 1; ?>"><button class="btn btn-outline btn-sm" type="submit"><?php echo (int)$u['aktif'] ? 'Pasife Al' : 'Etkinleştir'; ?></button></form></td></tr><?php endwhile; ?></tbody></table></div></section>
+<section class="card"><div class="card-header"><h2 class="card-title">Son İşlemler</h2><a href="islem_kayitlari.php">Tüm işlem kayıtları</a></div><div class="table-wrap"><table><thead><tr><th>Tarih</th><th>Kullanıcı</th><th>Rol</th><th>İşlem</th><th>Detay</th></tr></thead><tbody><?php $logs=mysqli_query($conn,"SELECT kullanici_adi,rol,islem,detay,tarih FROM islem_kayitlari ORDER BY id DESC LIMIT 100"); if($logs) while($l=mysqli_fetch_assoc($logs)): ?><tr><td><?php echo e($l['tarih']); ?></td><td><?php echo e($l['kullanici_adi']); ?></td><td><?php echo e(rol_adi($l['rol'])); ?></td><td><?php echo e($l['islem']); ?></td><td><?php echo e($l['detay']); ?></td></tr><?php endwhile; ?></tbody></table></div></section><?php alt_yaz(); ?>
